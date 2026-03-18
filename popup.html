@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>视频猎手</title>
+  <style>
+    /* ===== CSS Reset & Variables ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-dark: #0d1117;
+      --bg-card: #161b22;
+      --bg-hover: #1c2333;
+      --bg-active: #21262d;
+      --border: #30363d;
+      --accent: #f78166;
+      --accent-2: #ff7b72;
+      --blue: #58a6ff;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --purple: #bc8cff;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --text-dim: #484f58;
+      --radius: 8px;
+      --radius-sm: 4px;
+      --shadow: 0 8px 32px rgba(0,0,0,.4);
+    }
+
+    body {
+      width: 420px;
+      min-height: 500px;
+      max-height: 600px;
+      background: var(--bg-dark);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ===== Header ===== */
+    .header {
+      background: linear-gradient(135deg, #1a1f2e 0%, #0d1117 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+    }
+
+    .header-title {
+      flex: 1;
+    }
+
+    .header-title h1 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: 0.5px;
+      line-height: 1.2;
+    }
+
+    .header-title p {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-icon {
+      width: 28px;
+      height: 28px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--text-secondary);
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+    .btn-icon:hover { background: var(--bg-hover); color: var(--text-primary); border-color: #484f58; }
+    .btn-icon svg { width: 14px; height: 14px; }
+
+    /* ===== Tab Bar ===== */
+    .tab-bar {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-dark);
+      flex-shrink: 0;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 9px 0;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+      position: relative;
+    }
+    .tab:hover { color: var(--text-primary); background: var(--bg-hover); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .tab-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 16px;
+      height: 16px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 0 4px;
+      margin-left: 5px;
+      vertical-align: middle;
+    }
+
+    /* ===== Main Content ===== */
+    .main {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    .main::-webkit-scrollbar { width: 4px; }
+    .main::-webkit-scrollbar-track { background: transparent; }
+    .main::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ===== Empty State ===== */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 24px;
+      text-align: center;
+      gap: 12px;
+    }
+
+    .empty-icon {
+      width: 64px;
+      height: 64px;
+      opacity: 0.3;
+    }
+
+    .empty-state h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .empty-state p {
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.6;
+      max-width: 260px;
+    }
+
+    /* ===== M3U8 List ===== */
+    .list-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .list-header-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .list-header-left span {
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .btn-clear {
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-clear:hover { color: var(--accent); border-color: var(--accent); }
+
+    .m3u8-item {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      cursor: pointer;
+      transition: background 0.1s;
+      position: relative;
+    }
+    .m3u8-item:hover { background: var(--bg-hover); }
+    .m3u8-item.selected { background: var(--bg-active); border-left: 2px solid var(--blue); }
+    .m3u8-item:last-child { border-bottom: none; }
+
+    .item-row1 {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .item-type-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 3px;
+      background: rgba(88, 166, 255, 0.15);
+      color: var(--blue);
+      border: 1px solid rgba(88, 166, 255, 0.3);
+      flex-shrink: 0;
+      letter-spacing: 0.5px;
+    }
+
+    .item-url {
+      font-size: 11px;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      font-family: "SF Mono", "Consolas", monospace;
+    }
+
+    .item-row2 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .item-meta {
+      font-size: 10px;
+      color: var(--text-dim);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+
+    .item-time {
+      font-size: 10px;
+      color: var(--text-dim);
+      flex-shrink: 0;
+    }
+
+    /* ===== Download Panel ===== */
+    .download-panel {
+      border-top: 1px solid var(--border);
+      background: var(--bg-card);
+      padding: 12px 14px;
+      flex-shrink: 0;
+    }
+
+    .panel-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .selected-url {
+      font-size: 11px;
+      color: var(--blue);
+      font-family: "SF Mono", "Consolas", monospace;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      background: rgba(88, 166, 255, 0.08);
+      border: 1px solid rgba(88, 166, 255, 0.2);
+      border-radius: var(--radius-sm);
+      padding: 5px 8px;
+      margin-bottom: 8px;
+    }
+
+    .option-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .option-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      min-width: 60px;
+      flex-shrink: 0;
+    }
+
+    .filename-input {
+      flex: 1;
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: 11px;
+      padding: 5px 8px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .filename-input:focus { border-color: var(--blue); }
+
+    .concurrency-select {
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: 11px;
+      padding: 4px 8px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .btn-download {
+      width: 100%;
+      padding: 9px;
+      background: linear-gradient(135deg, #f0883e 0%, #ff6b6b 100%);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: opacity 0.15s, transform 0.1s;
+      letter-spacing: 0.3px;
+    }
+    .btn-download:hover { opacity: 0.9; }
+    .btn-download:active { transform: scale(0.98); }
+    .btn-download:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-download svg { width: 15px; height: 15px; }
+
+    /* ===== Progress ===== */
+    .progress-section {
+      padding: 12px 14px;
+    }
+
+    .progress-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .progress-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .progress-percent {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .progress-bar-wrap {
+      height: 6px;
+      background: var(--bg-active);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #f0883e 0%, #ff6b6b 100%);
+      border-radius: 3px;
+      transition: width 0.3s ease;
+      width: 0%;
+    }
+
+    .progress-detail {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .log-list {
+      margin-top: 8px;
+      max-height: 80px;
+      overflow-y: auto;
+    }
+    .log-list::-webkit-scrollbar { width: 3px; }
+    .log-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .log-item {
+      font-size: 10px;
+      color: var(--text-dim);
+      padding: 2px 0;
+      line-height: 1.5;
+    }
+    .log-item.info { color: var(--blue); }
+    .log-item.success { color: var(--green); }
+    .log-item.error { color: var(--accent); }
+    .log-item.warn { color: var(--yellow); }
+
+    .btn-cancel {
+      width: 100%;
+      margin-top: 8px;
+      padding: 7px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-cancel:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ===== Settings Tab ===== */
+    .settings-section {
+      padding: 12px 14px;
+    }
+
+    .settings-group {
+      margin-bottom: 16px;
+    }
+
+    .settings-group-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 0;
+    }
+
+    .settings-row-label {
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+
+    .settings-row-desc {
+      font-size: 10px;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+
+    /* Toggle Switch */
+    .toggle {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+    .toggle input { display: none; }
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: var(--bg-active);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      left: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: var(--text-dim);
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    .toggle input:checked + .toggle-slider { background: rgba(63, 185, 80, 0.2); border-color: var(--green); }
+    .toggle input:checked + .toggle-slider::before { transform: translateY(-50%) translateX(16px); background: var(--green); }
+
+    /* ===== About Tab ===== */
+    .about-section {
+      padding: 24px 14px;
+      text-align: center;
+    }
+
+    .about-logo {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 12px;
+    }
+
+    .about-name {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .about-version {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .about-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.7;
+      max-width: 300px;
+      margin: 0 auto 16px;
+    }
+
+    .about-links {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .about-link {
+      font-size: 11px;
+      color: var(--blue);
+      text-decoration: none;
+      border: 1px solid rgba(88, 166, 255, 0.3);
+      border-radius: var(--radius-sm);
+      padding: 5px 12px;
+      transition: all 0.15s;
+    }
+    .about-link:hover { background: rgba(88, 166, 255, 0.1); }
+
+    /* ===== Utility ===== */
+    .hidden { display: none !important; }
+
+    .pulse {
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* 动画 */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.2s ease; }
+
+    /* 状态指示点 */
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      flex-shrink: 0;
+    }
+    .status-dot.active { animation: pulse 1s ease-in-out infinite; }
+  </style>
+</head>
+<body>
+
+  <!-- ===== Header ===== -->
+  <div class="header">
+    <svg class="logo" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="logoGrad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#f0883e"/>
+          <stop offset="100%" stop-color="#ff6b6b"/>
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="8" fill="url(#logoGrad)"/>
+      <path d="M8 10h4l3 6 3-8 3 8 2-4h3" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="22" cy="22" r="5" fill="#fff" fill-opacity="0.15" stroke="#fff" stroke-width="1.5"/>
+      <path d="M20.5 22l2 1.2-2 1.2V20.8z" fill="#fff"/>
+    </svg>
+    <div class="header-title">
+      <h1>视频猎手</h1>
+      <p>M3U8 资源嗅探 &amp; 下载器</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn-icon" id="btnRefresh" title="刷新列表">
+        <svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7.002 7.002 0 0 1 1.05 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.38 1.38A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== Tab Bar ===== -->
+  <div class="tab-bar">
+    <div class="tab active" data-tab="sniff">
+      嗅探 <span class="tab-badge hidden" id="sniffBadge">0</span>
+    </div>
+    <div class="tab" data-tab="settings">设置</div>
+    <div class="tab" data-tab="about">关于</div>
+  </div>
+
+  <!-- ===== Main ===== -->
+  <div class="main" id="mainContent">
+
+    <!-- [Sniff Tab] -->
+    <div id="tabSniff">
+      <!-- Empty State -->
+      <div id="emptyState" class="empty-state fade-in">
+        <svg class="empty-icon" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="28" stroke="#8b949e" stroke-width="2" stroke-dasharray="4 3"/>
+          <path d="M20 32h24M32 20v24" stroke="#8b949e" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="32" cy="32" r="6" stroke="#f0883e" stroke-width="2"/>
+        </svg>
+        <h3>暂未发现 M3U8 资源</h3>
+        <p>请播放视频，插件将自动嗅探 M3U8 流媒体地址。<br/>探测到资源后会立即显示在此处。</p>
+      </div>
+
+      <!-- M3U8 List -->
+      <div id="m3u8ListWrap" class="hidden">
+        <div class="list-header">
+          <div class="list-header-left">
+            <div class="status-dot active" id="statusDot"></div>
+            已发现 <span id="listCount">0</span> 个资源
+          </div>
+          <button class="btn-clear" id="btnClear">清空</button>
+        </div>
+        <div id="m3u8List"></div>
+      </div>
+
+      <!-- Download Panel -->
+      <div class="download-panel hidden" id="downloadPanel">
+        <div class="panel-title">下载配置</div>
+        <div class="selected-url" id="selectedUrl"></div>
+        <div class="option-row">
+          <span class="option-label">文件名</span>
+          <input type="text" class="filename-input" id="filenameInput" placeholder="输入文件名（不含扩展名）" />
+        </div>
+        <div class="option-row">
+          <span class="option-label">并发数</span>
+          <select class="concurrency-select" id="concurrencySelect">
+            <option value="3">3 线程（稳定）</option>
+            <option value="5" selected>5 线程（推荐）</option>
+            <option value="8">8 线程（快速）</option>
+            <option value="12">12 线程（极速）</option>
+          </select>
+        </div>
+        <button class="btn-download" id="btnDownload">
+          <svg viewBox="0 0 16 16" fill="currentColor"><path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z"/><path d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.97a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.779a.749.749 0 1 1 1.06-1.06l1.97 1.97Z"/></svg>
+          开始下载
+        </button>
+      </div>
+
+      <!-- Progress Section -->
+      <div class="progress-section hidden" id="progressSection">
+        <div class="progress-info">
+          <span class="progress-label" id="progressLabel">准备中...</span>
+          <span class="progress-percent" id="progressPercent">0%</span>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div class="progress-detail" id="progressDetail"></div>
+        <div class="log-list" id="logList"></div>
+        <button class="btn-cancel" id="btnCancel">取消下载</button>
+      </div>
+    </div>
+
+    <!-- [Settings Tab] -->
+    <div id="tabSettings" class="settings-section hidden">
+      <div class="settings-group">
+        <div class="settings-group-title">嗅探设置</div>
+
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-label">自动嗅探</div>
+            <div class="settings-row-desc">自动捕获页面中的 M3U8 请求</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="autoSniff" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-label">新页面自动清空</div>
+            <div class="settings-row-desc">导航到新页面时清空已嗅探列表</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="autoClear" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title">下载设置</div>
+
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-label">下载完成通知</div>
+            <div class="settings-row-desc">下载完成后显示系统通知</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="downloadNotify" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="settings-row">
+          <div>
+            <div class="settings-row-label">保存为 TS 格式</div>
+            <div class="settings-row-desc">分片合并后保存为 .ts 文件（兼容性更好）</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="saveMp4" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- [About Tab] -->
+    <div id="tabAbout" class="about-section hidden">
+      <svg class="about-logo" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="aboutGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#f0883e"/>
+            <stop offset="100%" stop-color="#ff6b6b"/>
+          </linearGradient>
+        </defs>
+        <rect width="64" height="64" rx="16" fill="url(#aboutGrad)"/>
+        <path d="M14 22h8l5 10 5-14 5 14 4-8h9" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="44" cy="44" r="10" fill="#fff" fill-opacity="0.15" stroke="#fff" stroke-width="2.5"/>
+        <path d="M41 44l5 3-5 3V41z" fill="#fff"/>
+      </svg>
+      <div class="about-name">视频猎手</div>
+      <div class="about-version">VideoHunter v1.0.0</div>
+      <p class="about-desc">
+        专业的 M3U8 视频资源嗅探与下载工具。<br/>
+        自动捕获页面中的 HLS 流媒体地址，支持多线程下载、AES-128 解密、分片合并。
+      </p>
+      <div class="about-links">
+        <a class="about-link" href="https://github.com/VideoHunter/VideoHunter" target="_blank">⭐ GitHub</a>
+        <a class="about-link" href="#" id="feedbackLink">💬 反馈</a>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="lib/downloader.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
