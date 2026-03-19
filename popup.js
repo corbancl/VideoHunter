@@ -133,8 +133,18 @@ function renderList() {
     if (selectedItem?.url === item.url) el.classList.add("selected");
 
     const urlShort = truncateUrl(item.url, 48);
-    const meta = item.initiator ? truncateUrl(item.initiator, 40) : "未知来源";
     const time = formatTime(item.timestamp);
+    
+    // 来源图标映射
+    const sourceIcon = {
+      "a": "🔗",
+      "script": "📜",
+      "link": "🔗",
+      "video": "🎬",
+      "source": "📺",
+      "xhr": "🌐",
+      "fetch": "🌐",
+    }[item.source] || "📄";
 
     el.innerHTML = `
       <div class="item-row1">
@@ -142,7 +152,7 @@ function renderList() {
         <span class="item-url" title="${item.url}">${urlShort}</span>
       </div>
       <div class="item-row2">
-        <span class="item-meta" title="${item.initiator}">📍 ${meta}</span>
+        <span class="item-meta" title="${item.initiator}">${sourceIcon} ${item.source || "未知"}</span>
         <span class="item-time">${time}</span>
       </div>
     `;
@@ -231,15 +241,21 @@ async function startDownload() {
     addLog("success", `✅ 下载完成！大小：${formatSize(buffer.byteLength)}`);
     setProgress(100, "下载完成！", `文件大小：${formatSize(buffer.byteLength)}`);
 
-    // 触发保存
+    // 触发保存 - 使用 a 标签直接下载
     const blob = new Blob([buffer], { type: "video/mp2t" });
-    const blobUrl = URL.createObjectURL(blob);
-
-    await chrome.runtime.sendMessage({
-      action: "downloadM3U8",
-      blobUrl,
-      filename,
-    });
+    const url = URL.createObjectURL(blob);
+    
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    
+    // 延迟清理
+    setTimeout(() => {
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }, 1000);
 
     // 通知
     const notifyEnabled = $("downloadNotify")?.checked ?? true;
@@ -252,7 +268,6 @@ async function startDownload() {
 
     setTimeout(() => {
       resetDownloadUI();
-      URL.revokeObjectURL(blobUrl);
     }, 3000);
   } catch (err) {
     if (!activeDownloader?.cancelled) {

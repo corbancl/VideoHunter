@@ -1,6 +1,6 @@
 /**
  * 视频猎手 - Content Script
- * 注入到页面，通过 Hook XHR/Fetch 进一步捕获 M3U8 请求
+ * 扫描页面中的 M3U8 链接
  */
 
 (function () {
@@ -30,100 +30,98 @@
     }
   }
 
-  function reportM3U8(url) {
+  function reportM3U8(url, source) {
     if (!isM3U8Url(url)) return;
     chrome.runtime.sendMessage({
       action: "m3u8FromContent",
       url: new URL(url, location.href).href,
       initiator: location.href,
       title: document.title,
+      source: source, // 链接来源：a/link/script/video/source
     }).catch(() => {});
   }
 
-  // ============ Hook XMLHttpRequest ============
-  const OrigXHR = window.XMLHttpRequest;
-  function HookedXHR() {
-    const xhr = new OrigXHR();
-    const origOpen = xhr.open.bind(xhr);
+  // ============ 扫描页面中的 M3U8 链接 ============
+  function scanPageLinks() {
+    const links = [];
 
-    xhr.open = function (method, url, ...args) {
-      try {
-        reportM3U8(url);
-      } catch (e) {}
-      return origOpen(method, url, ...args);
-    };
-
-    return xhr;
-  }
-  HookedXHR.prototype = OrigXHR.prototype;
-  Object.defineProperty(window, "XMLHttpRequest", {
-    value: HookedXHR,
-    writable: true,
-    configurable: true,
-  });
-
-  // ============ Hook Fetch ============
-  const origFetch = window.fetch;
-  window.fetch = function (input, ...args) {
-    try {
-      const url = input instanceof Request ? input.url : String(input);
-      reportM3U8(url);
-    } catch (e) {}
-    return origFetch.call(this, input, ...args);
-  };
-
-  // ============ 监听 Video 元素 ============
-  function checkVideoSrc(el) {
-    if (!el) return;
-    const src = el.src || el.currentSrc;
-    if (src) reportM3U8(src);
-
-    // 检查 source 子元素
-    el.querySelectorAll("source").forEach((s) => {
-      if (s.src) reportM3U8(s.src);
+    // 扫描 <a> 标签的 href 属性
+    document.querySelectorAll("a[href]").forEach((el) => {
+      if (isM3U8Url(el.href)) {
+        links.push({ url: el.href, source: "a", text: el.textContent?.trim() || "" });
+      }
     });
+
+    // 扫描 <script> 标签的 src 属性
+    document.querySelectorAll("script[src]").forEach((el) => {
+      if (isM3U8Url(el.src)) {
+        links.push({ url: el.src, source: "script", text: "" });
+      }
+    });
+
+    // 扫描 <link> 标签的 href 属性
+    document.querySelectorAll("link[href]").forEach((el) => {
+      if (isM3U8Url(el.href)) {
+        links.push({ url: el.href, source: "link", text: "" });
+      }
+    });
+
+    // 扫描 <video> 标签的 src 属性
+    document.querySelectorAll("video[src]").forEach((el) => {
+      if (isM3U8Url(el.src)) {
+        links.push({ url: el.src, source: "video", text: "" });
+      }
+    });
+
+    // 扫描 <source> 标签的 src 属性
+    document.querySelectorAll("source[src]").forEach((el) => {
+      if (isM3U8Url(el.src)) {
+        links.push({ url: el.src, source: "source", text: "" });
+      }
+    });
+
+    // 去重
+    const seen = new Set();
+    const uniqueLinks = links.filter((link) => {
+      const key = link.url;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+    // 报告所有找到的链接
+    uniqueLinks.forEach((link) => {
+      reportM3U8(link.url, link.source);
+    });
+
+    console.log(`[VideoHunter] 扫描到 ${uniqueLinks.length} 个 M3U8 链接`);
+    return uniqueLinks;
   }
 
-  // MutationObserver 监听动态添加的 video 标签
+  // 立即扫描页面
+  scanPageLinks();
+
+  // 使用 MutationObserver 监听动态添加的元素
   const observer = new MutationObserver((mutations) => {
+    let shouldScan = false;
     for (const mut of mutations) {
       for (const node of mut.addedNodes) {
         if (node.nodeType !== 1) continue;
-        if (node.tagName === "VIDEO") {
-          checkVideoSrc(node);
-          // 监听 src 变化
-          node.addEventListener("loadstart", () => checkVideoSrc(node));
+        // 检查新增元素是否可能是链接容器
+        if (node.tagName === "A" || node.tagName === "SCRIPT" || 
+            node.tagName === "LINK" || node.tagName === "VIDEO" ||
+            node.tagName === "SOURCE" || node.querySelector) {
+          shouldScan = true;
+          break;
         }
-        node.querySelectorAll?.("video").forEach((v) => {
-          checkVideoSrc(v);
-          v.addEventListener("loadstart", () => checkVideoSrc(v));
-        });
       }
+      if (shouldScan) break;
+    }
+    if (shouldScan) {
+      scanPageLinks();
     }
   });
 
   observer.observe(document, { childList: true, subtree: true });
 
-  // 检查已存在的 video 元素
-  document.querySelectorAll("video").forEach((v) => {
-    checkVideoSrc(v);
-    v.addEventListener("loadstart", () => checkVideoSrc(v));
-  });
-
-  // ============ 监听 MediaSource ============
-  if (window.MediaSource) {
-    const origAddSourceBuffer = MediaSource.prototype.addSourceBuffer;
-    MediaSource.prototype.addSourceBuffer = function (mimeType) {
-      // HLS over MSE 通常通过 TS 分片传输，无直接 M3U8 URL
-      return origAddSourceBuffer.call(this, mimeType);
-    };
-  }
-
-  // ============ postMessage 通信（用于页面内脚本传递 URL）============
-  window.addEventListener("message", (event) => {
-    if (event.source !== window) return;
-    if (event.data?.type === "VIDEOHUNTER_M3U8" && event.data.url) {
-      reportM3U8(event.data.url);
-    }
-  });
 })();

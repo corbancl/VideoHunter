@@ -104,6 +104,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           initiator: message.initiator || "",
           type: "xmlhttprequest",
           title: message.title || "",
+          source: message.source || "", // 链接来源：a/link/script/video/source
         });
         updateBadge(tabId, capturedM3U8[tabId].length);
         notifyPopup(tabId, capturedM3U8[tabId].length);
@@ -113,23 +114,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     case "downloadM3U8": {
-      // 使用 chrome.downloads 下载已合并的 blob URL
-      const { blobUrl, filename } = message;
+      // 直接使用传递过来的 data URL 进行下载
+      const { dataUrl, filename } = message;
+      
       chrome.downloads.download(
         {
-          url: blobUrl,
+          url: dataUrl,
           filename: filename,
           saveAs: true,
         },
         (downloadId) => {
           if (chrome.runtime.lastError) {
-            sendResponse({ success: false, error: chrome.runtime.lastError.message });
+            console.error("Download error:", chrome.runtime.lastError.message);
           } else {
-            sendResponse({ success: true, downloadId });
+            console.log("Download started, id:", downloadId);
           }
         }
       );
-      return true; // 保持异步
+      sendResponse({ success: true });
+      break;
     }
 
     case "showNotification": {
